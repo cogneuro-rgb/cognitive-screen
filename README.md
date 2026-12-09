@@ -1,0 +1,23 @@
+# Cognitive Screen (web app)
+
+**Run it:** https://cogneuro-rgb.github.io/cognitive-screen/
+
+A 10-minute **self-administered** screening of memory, spatial span and attention for phones, tablets and computers.
+All data stay on the device; nothing is uploaded. Results can be saved as a picture report (PNG) and exported as data (CSV).
+
+| Step | Task | Measures |
+|---|---|---|
+| 1 | **3 words** – shown one at a time, then together; immediate check (choose 3 of 9), shown a second time if needed | learning / registration |
+| 2 | **3 pictures** – the same, with original line drawings (no labels, so language-free) | learning / registration |
+| 3 | **Grid game** – Corsi-type sequences on a 4 × 4 grid, from 2 squares up, 2 trials per length, stop when both fail | spatial span, correct sequences, span × correct |
+| 4 | **Tapping game** – Go/No-Go, 6 practice + 20 trials (14 green circles = tap, 6 red squares = don't tap) | hits, commission errors, mean RT and SD, d′ |
+| 5 | **Delayed recall** – self-rated free recall, then choose the 3 words and 3 pictures from 12 (including earlier distractors) | delayed recognition, wrong choices, delay in minutes |
+| 6 | **Results and debrief** | usual range / lower end / lower than expected per area, explanation of each task |
+
+**Languages for the words:** English, Hindi, Tamil, Malayalam, Telugu, Kannada, Bengali, Marathi, Gujarati, Punjabi, Urdu,
+Spanish, French, German, Arabic and Chinese (same 18 concepts in every language), or **any other language** by typing a list of 15+ everyday words.
+Instructions on screen are in English.
+
+**Install:** iPhone – open the link in Safari → Share → *Add to Home Screen*. Android – Chrome → ⋮ → *Install app*. Computer – open the link.
+
+Screening / research tool, not a diagnosis. Cut-offs are approximate and not normed for this app.

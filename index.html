@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0f7c8c">
+  <meta name="description" content="A 10-minute self-screening of memory, spatial span and attention. Words in many languages. Runs in the browser; nothing is uploaded.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cognitive Screen">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/favicon-32.png">
+  <title>Cognitive Screen</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="12.5" y="3" width="7" height="7" rx="1.6" opacity=".45"/><rect x="22" y="3" width="7" height="7" rx="1.6" opacity=".45"/><rect x="3" y="12.5" width="7" height="7" rx="1.6" opacity=".45"/><rect x="12.5" y="12.5" width="7" height="7" rx="1.6"/><rect x="22" y="12.5" width="7" height="7" rx="1.6" opacity=".45"/><rect x="3" y="22" width="7" height="7" rx="1.6" opacity=".45"/><rect x="12.5" y="22" width="7" height="7" rx="1.6" opacity=".45"/><rect x="22" y="22" width="7" height="7" rx="1.6"/></g></svg>
+      <span>Cognitive Screen</span>
+    </div>
+    <span id="step-label" class="step-label"></span>
+  </header>
+
+  <main>
+    <!-- ============ Welcome / about you ============ -->
+    <section id="screen-start" class="screen active">
+      <div id="install-hint" class="card install-hint hidden">
+        <div>
+          <h2>Install on this iPhone</h2>
+          <p>Tap <b>Share</b> <svg class="ios-share" viewBox="0 0 20 24" aria-label="Share icon"><path d="M10 2v13M5.5 6.5 10 2l4.5 4.5M6 10H3v12h14V10h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            in Safari, then <b>Add to Home Screen</b>. Open the app from its icon; it then works full-screen and offline.</p>
+        </div>
+        <button id="btn-hint-close" class="link" type="button" aria-label="Hide">✕</button>
+      </div>
+
+      <div class="card">
+        <h2>Welcome</h2>
+        <p>This is a short check of <b>memory</b>, <b>attention</b> and <b>quick thinking</b> that you can do on your own. It takes about <b>10 minutes</b>.</p>
+        <div class="steps-list">
+          <div><span>1</span>Learn 3 words</div>
+          <div><span>2</span>Learn 3 pictures</div>
+          <div><span>3</span>Grid game – repeat the order of squares</div>
+          <div><span>4</span>Tapping game – tap for green, not for red</div>
+          <div><span>5</span>Remember the words and pictures</div>
+          <div><span>6</span>Your results and what they mean</div>
+        </div>
+        <p class="muted small">Find a quiet place, wear your usual glasses, and do it alone without notes or help. Do not write anything down.</p>
+      </div>
+
+      <form id="person-form" class="card" novalidate>
+        <h2>About you</h2>
+        <label>Age (years) <span class="req">*</span>
+          <input id="p-age" type="number" inputmode="numeric" min="5" max="120" required>
+        </label>
+        <label>Language for the words <span class="req">*</span>
+          <select id="p-lang"></select>
+        </label>
+        <div id="custom-box" class="hidden">
+          <label>Your own words – at least 15 different everyday things (one per line or separated by commas)
+            <textarea id="p-custom" rows="6" placeholder="e.g. river&#10;tiger&#10;lemon&#10;…"></textarea>
+          </label>
+          <p class="muted small">Best typed by someone else, so the words are new to you. They are kept on this device for next time. Avoid these, which appear as pictures: key, cup, umbrella, chair, clock, scissors, book, bulb, bell, glasses, shoe, house, fish, leaf, hat.</p>
+        </div>
+        <details class="more">
+          <summary>More about you (optional)</summary>
+          <label>Name <input id="p-name" type="text" autocomplete="off"></label>
+          <div class="row">
+            <label>Years of schooling <input id="p-edu" type="number" inputmode="numeric" min="0" max="30"></label>
+            <label>ID number <input id="p-id" type="text" autocomplete="off" autocapitalize="characters"></label>
+          </div>
+          <fieldset>
+            <legend>Gender</legend>
+            <div class="seg" data-name="gender">
+              <button type="button" data-v="Male">Male</button>
+              <button type="button" data-v="Female">Female</button>
+              <button type="button" data-v="Other">Other</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Using</legend>
+            <div class="seg" data-name="hand">
+              <button type="button" data-v="Right hand" class="on">Right hand</button>
+              <button type="button" data-v="Left hand">Left hand</button>
+            </div>
+          </fieldset>
+        </details>
+        <p id="form-error" class="error"></p>
+        <button class="primary big" type="submit">Start</button>
+      </form>
+      <p class="footnote">Everything stays on this device; nothing is uploaded.<br>Screening / research tool. It cannot diagnose any condition.</p>
+    </section>
+
+    <!-- ============ Stage introduction ============ -->
+    <section id="screen-intro" class="screen">
+      <div class="card">
+        <h2 id="intro-title"></h2>
+        <div id="intro-body"></div>
+        <button id="intro-go" class="primary big" type="button">Start</button>
+      </div>
+    </section>
+
+    <!-- ============ Learning (words / pictures) ============ -->
+    <section id="screen-learn" class="screen">
+      <div class="card learn-card">
+        <p id="learn-caption" class="learn-caption"></p>
+        <div id="learn-box" class="learn-box"></div>
+        <div class="progress"><div id="learn-bar"></div></div>
+      </div>
+    </section>
+
+    <!-- ============ Self-rated free recall ============ -->
+    <section id="screen-think" class="screen">
+      <div class="card">
+        <h2 id="think-title"></h2>
+        <p id="think-body"></p>
+        <fieldset>
+          <legend id="think-q"></legend>
+          <div class="seg big-seg" data-name="think">
+            <button type="button" data-v="0">0</button>
+            <button type="button" data-v="1">1</button>
+            <button type="button" data-v="2">2</button>
+            <button type="button" data-v="3">3</button>
+          </div>
+        </fieldset>
+        <button id="think-go" class="primary big" type="button" disabled>Show the choices</button>
+      </div>
+    </section>
+
+    <!-- ============ Choose 3 ============ -->
+    <section id="screen-pick" class="screen">
+      <div class="card">
+        <h2 id="pick-title"></h2>
+        <p id="pick-body" class="muted small"></p>
+        <div id="pick-grid" class="pick-grid"></div>
+        <p id="pick-count" class="center muted small"></p>
+        <button id="pick-done" class="primary big" type="button" disabled>Done</button>
+      </div>
+    </section>
+
+    <!-- ============ Feedback after the learning check ============ -->
+    <section id="screen-note" class="screen">
+      <div class="card">
+        <h2 id="note-title"></h2>
+        <div id="note-body"></div>
+        <button id="note-go" class="primary big" type="button">Continue</button>
+      </div>
+    </section>
+
+    <!-- ============ Results ============ -->
+    <section id="screen-results" class="screen">
+      <div id="res-overall" class="card overall"></div>
+      <div id="res-items"></div>
+      <div class="card">
+        <h2>Details</h2>
+        <table id="res-table" class="kv"></table>
+      </div>
+      <div class="btn-grid">
+        <button id="btn-debrief" class="primary big" type="button">Continue – what do these results mean?</button>
+        <button id="btn-share" class="secondary" type="button">Save report (picture)</button>
+        <button id="btn-csv" class="secondary" type="button">Export data (CSV)</button>
+      </div>
+      <p id="save-msg" class="center muted small"></p>
+    </section>
+
+    <!-- ============ Debrief ============ -->
+    <section id="screen-debrief" class="screen">
+      <div class="card">
+        <h2>Thank you – about this screening</h2>
+        <p>You have finished all the tasks. Here is what each one looked at:</p>
+        <div class="debrief-item"><b>Words and pictures</b> – learning new information and keeping it in memory for a few minutes while doing something else (delayed recall). The words and pictures were:</div>
+        <div id="db-items" class="db-items"></div>
+        <div class="debrief-item"><b>Grid game</b> – visual and spatial working memory: holding a sequence of places in mind for a few seconds. Most adults repeat 5–6 squares; it falls a little with age.</div>
+        <div class="debrief-item"><b>Tapping game</b> – attention, speed of responding, and holding back a response when needed (inhibitory control).</div>
+      </div>
+      <div class="card">
+        <h2>What the results mean</h2>
+        <p id="db-summary"></p>
+        <ul class="db-list">
+          <li>This is a <b>screening</b>, not a diagnosis. One test on one day can be affected by tiredness, worry, pain, medicines, poor sleep, eyesight, hearing, unfamiliar touch screens, reading the words in a second language, and years of schooling.</li>
+          <li>A result in the usual range does not rule out a problem, and a lower result does not mean that something is wrong.</li>
+          <li>If you or people close to you have noticed changes in memory or thinking that affect daily life, talk to a doctor. You can show them the saved report.</li>
+          <li>Repeating the screening later uses new words and pictures, so you can check again.</li>
+        </ul>
+      </div>
+      <div class="btn-grid">
+        <button id="btn-finish" class="primary big" type="button">Finish</button>
+        <button id="btn-share2" class="secondary" type="button">Save report (picture)</button>
+        <button id="btn-back-res" class="secondary" type="button">Back to results</button>
+      </div>
+      <p id="save-msg2" class="center muted small"></p>
+    </section>
+  </main>
+
+  <!-- ============ Grid game (Corsi) ============ -->
+  <div id="run-corsi" class="run hidden">
+    <div class="run-head"><span id="corsi-label"></span><button id="corsi-stop" class="link" type="button">Stop</button></div>
+    <p id="corsi-msg" class="run-msg"></p>
+    <div id="corsi-board" class="corsi-board"></div>
+    <p id="corsi-sub" class="run-sub"></p>
+  </div>
+
+  <!-- ============ Tapping game (Go/No-Go) ============ -->
+  <div id="run-gng" class="run hidden">
+    <div class="run-head"><span id="gng-label"></span><button id="gng-stop" class="link" type="button">Stop</button></div>
+    <div id="gng-area" class="gng-area">
+      <div id="gng-fix" class="gng-fix">+</div>
+      <div id="gng-stim" class="gng-stim hidden"></div>
+      <p id="gng-msg" class="gng-msg hidden"></p>
+    </div>
+    <p id="gng-sub" class="run-sub">Tap anywhere (or press the <b>space bar</b>) for the <b class="go-txt">green circle</b>. Do nothing for the <b class="nogo-txt">red square</b>.</p>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/cog.js"></script>
+  <script src="js/objects.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
