@@ -1,6 +1,6 @@
 {
-  "name": "Cognitive Screen",
-  "short_name": "Cog Screen",
+  "name": "Cophe Cognitive Screen",
+  "short_name": "Cophe Screen",
   "description": "A 10-minute self-screening of memory, spatial span and attention. Runs in the browser; nothing is uploaded.",
   "id": "./",
   "start_url": "./",

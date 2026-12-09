@@ -116,7 +116,9 @@
     step(3);
     await intro('Grid game', `<p>Some squares in a grid will <b>light up one after another</b>.</p>
       <p>When they stop, <b>tap the same squares in the same order</b>.</p>
-      <p>It starts with 2 squares and gets longer. When it gets hard, just do your best – everyone reaches a limit.</p>
+      <p>It starts with 2 squares. Each time you get it right, the next one is <b>one square longer</b>.
+      If you make a mistake you get another try at the same length; the game ends after <b>two mistakes in a row</b>.</p>
+      <p>When it gets hard, just do your best – everyone reaches a limit.</p>
       <p class="muted">There is one practice first.</p>`, 'Start practice');
     S.corsi = await runCorsi();
     // 4 – tapping game
@@ -294,7 +296,7 @@
     }
     if (!corsi.stop) {
       $('corsi-label').textContent = 'Grid game';
-      $('corsi-msg').textContent = 'Now the real game. The sequences will get longer.';
+      $('corsi-msg').textContent = 'Now the real game. Each correct answer adds one square.';
       await wait(T(2200));
     }
     let tr;
@@ -477,9 +479,11 @@
     const p = S.person, d = new Date(S.start), z = n => String(n).padStart(2, '0');
     const safe = s => String(s).replace(/[^A-Za-z0-9-]+/g, '_').replace(/^_|_$/g, '');
     const who = safe(p.id || p.name || '') || 'anon';
-    return `CogScreen_${who}_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
+    return `Cophe_CogScreen_${who}_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
   }
-  function buildReportPng() {
+  const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  async function buildReportPng() {
+    const logo = await loadImg('img/cophe-logo.jpg');
     const W = 1240, pad = 56, c = document.createElement('canvas');
     c.width = W; c.height = 2600;
     const g = c.getContext('2d');
@@ -499,10 +503,19 @@
       return yy;
     };
     const section = title => { y += 16; g.fillStyle = '#0f7c8c'; g.fillRect(pad, y, W - 2 * pad, 3); y += 12; y = text(title, pad, 24, { bold: true, color: '#0f7c8c' }) + 6; };
-    g.fillStyle = '#0f7c8c'; g.fillRect(0, 0, W, 92);
-    text('Cognitive Screen – report', pad, 30, { bold: true, color: '#fff', y: 18 });
-    text(new Date(S.start).toLocaleString(), W - pad, 18, { color: '#e3f2f4', align: 'right', y: 34, maxW: 500 });
-    y = 112;
+    // header: lab logo in a white tile on the teal band
+    const HB = 140, LB = 116, tx = logo ? pad + LB + 22 : pad;
+    g.fillStyle = '#0f7c8c'; g.fillRect(0, 0, W, HB);
+    if (logo) {
+      g.fillStyle = '#fff'; g.beginPath();
+      if (g.roundRect) g.roundRect(pad, (HB - LB) / 2, LB, LB, 16); else g.rect(pad, (HB - LB) / 2, LB, LB);
+      g.fill();
+      g.drawImage(logo, pad + 5, (HB - LB) / 2 + 5, LB - 10, LB - 10);
+    }
+    text('Cophe Cognitive Screen – report', tx, 32, { bold: true, color: '#fff', y: 34, maxW: W - tx - 300 });
+    text('Self-administered screening of memory, spatial span and attention', tx, 17, { color: '#e3f2f4', y: 82, maxW: W - tx - 300 });
+    text(new Date(S.start).toLocaleString(), W - pad, 18, { color: '#e3f2f4', align: 'right', y: 40, maxW: 280 });
+    y = HB + 22;
     y = text(personLine(), pad, 19, { semi: true });
     y = text(`Self-administered · words: ${S.person.langName} · total time ${fmtDur(S.end - S.t0)}`, pad, 15, { color: '#5f6d74' });
     const I = interp();
@@ -550,7 +563,7 @@
     const L = [], q = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const row = a => L.push(a.map(q).join(','));
     const p = S.person;
-    row(['# Cognitive Screen export']);
+    row(['# Cophe Cognitive Screen export']);
     [['Name', p.name], ['Age', p.age], ['Gender', p.gender], ['Years of schooling', p.edu], ['ID', p.id], ['Hand used', p.hand],
       ['Word language', p.langName], ['Started', S.start], ['Total time (s)', Math.round((S.end - S.t0) / 1000)], ['Seed', S.seed]].forEach(r => row(['# ' + r[0], r[1]]));
     const I = interp();

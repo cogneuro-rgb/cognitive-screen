@@ -91,8 +91,8 @@
   }
 
   /* ---------------- Corsi-type grid span ----------------
-   * 4 × 4 grid. Sequences of distinct cells, starting at length 2, two trials per length.
-   * Go up a length if at least one of the two is correct; stop when both are wrong or after length 9.
+   * 4 × 4 grid. Sequences of distinct cells, starting at length 2, one trial per length.
+   * Correct → next length up. Wrong → another trial at the same length. Stop after 2 errors in a row, or after length 9.
    * Span = longest length with a correct trial; total = number of correct trials; product = span × total (Kessels 2000). */
   class CorsiTest {
     constructor(opts) {
@@ -102,7 +102,7 @@
       this.cols = opts.cols || 4;
       this.len = opts.start || 2;
       this.max = opts.max || 9;
-      this.perLen = 2;
+      this.consecErrors = 0;
       this.trials = [];
       this.cur = null;
       this.done = false;
@@ -132,12 +132,10 @@
       const posCorrect = t.seq.reduce((s, c, i) => s + (taps[i] === c ? 1 : 0), 0);
       this.trials.push({ len: t.len, seq: t.seq.slice(), taps: taps.slice(), correct, posCorrect, rtMs: rtMs == null ? null : Math.round(rtMs) });
       this.cur = null;
-      const atLen = this.trials.filter(x => x.len === t.len);
-      if (atLen.length >= this.perLen) {
-        if (!atLen.some(x => x.correct)) this.done = true;
-        else if (t.len >= this.max) this.done = true;
-        else this.len++;
-      }
+      if (correct) {
+        this.consecErrors = 0;
+        if (t.len >= this.max) this.done = true; else this.len++;
+      } else if (++this.consecErrors >= 2) this.done = true;      // 2 errors in a row → stop
       return correct;
     }
     stop() { this.done = true; this.stopped = true; }
@@ -202,10 +200,10 @@
       const total = (m.words ? m.words.delayed.hits : 0) + (m.objects ? m.objects.delayed.hits : 0);
       const fa = (m.words ? m.words.delayed.falseAlarms : 0) + (m.objects ? m.objects.delayed.falseAlarms : 0);
       const learnTries = Math.max(m.words ? m.words.attempts : 1, m.objects ? m.objects.attempts : 1);
-      let level = total >= 6 ? 'ok' : total >= 5 ? 'borderline' : 'low';
+      const level = total >= 5 ? 'ok' : 'low';                  // one lapse (5/6) is acceptable
       out.push({ domain: 'memory', level, score: `${total}/6`,
-        text: level === 'ok' ? 'All 6 items were recognised after the delay.'
-          : level === 'borderline' ? '5 of 6 items were recognised after the delay – one was missed.'
+        text: total === 6 ? 'All 6 items were recognised after the delay.'
+          : level === 'ok' ? '5 of 6 items were recognised after the delay – one lapse is within the usual range.'
           : `${total} of 6 items were recognised after the delay – fewer than expected.`,
         detail: `Words ${m.words ? m.words.delayed.hits : '–'}/3, pictures ${m.objects ? m.objects.delayed.hits : '–'}/3` +
           (learnTries > 1 ? '; needed a second look to learn them' : '') + (fa ? `; ${fa} wrong choice${fa > 1 ? 's' : ''}` : '') });
