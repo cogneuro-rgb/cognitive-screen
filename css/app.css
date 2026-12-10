@@ -180,7 +180,7 @@ details.more summary { color: var(--primary); font-weight: 600; font-size: 15px;
 .run-head .link { color: var(--primary); }
 .run-msg { font-size: 20px; font-weight: 650; text-align: center; min-height: 30px; margin: 10px 0; }
 .run-sub { color: var(--muted); font-size: 14px; text-align: center; max-width: 560px; min-height: 20px; }
-.corsi-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.2%; padding: 3.2%; background: #22313a; border-radius: 16px; touch-action: none; }
+.corsi-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3.2%; padding: 3.2%; background: #22313a; border-radius: 16px; touch-action: none; }
 .cell { border-radius: 10%; background: #5d7480; border: 0; padding: 0; cursor: pointer; transition: background .08s; }
 .cell.lit { background: #ffd23f; box-shadow: 0 0 18px #ffd23f; }
 .cell.tap { background: #8fd3dc; }

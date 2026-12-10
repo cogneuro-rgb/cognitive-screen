@@ -1,6 +1,6 @@
 /*
  * app.js — Cognitive Screen (self-administered): learn 3 words + 3 pictures, grid game (Corsi-type span),
- * tapping game (Go/No-Go, 20 trials), delayed recall, results, debrief, PNG report and CSV export.
+ * tapping game (Go/No-Go, 20 trials), delayed recall, results, debrief, PDF report and CSV export.
  * Test logic lives in cog.js, pictures in objects.js.
  */
 (function () {
@@ -180,31 +180,30 @@
   function pick(kind, phase) {
     const set = S[kind].set, noun = kind === 'words' ? 'words' : 'pictures';
     const opts = C.choices(set, phase, rand);
-    $('pick-title').textContent = phase === 'immediate' ? `Which 3 ${noun} did you just see?` : `Which 3 ${noun} did you learn at the start?`;
-    $('pick-body').textContent = `Tap 3 ${noun}. Tap again to change your mind.` + (phase === 'delayed' ? ' If you are not sure, make your best guess.' : '');
+    $('pick-title').textContent = phase === 'immediate' ? `Which ${noun} did you just see?` : `Which ${noun} did you learn at the start?`;
+    $('pick-body').textContent = `Tap each of the ${noun} you ${phase === 'immediate' ? 'just saw' : 'learned'} – as many or as few as you think are right. Tap again to change your mind. Then tap Done.`;
     const grid = $('pick-grid');
     grid.className = 'pick-grid' + (opts.length > 9 ? ' n12' : '');
     grid.innerHTML = opts.map((x, i) => kind === 'words'
       ? `<button type="button" class="pick" data-i="${i}" dir="auto"${langAttr()}>${esc(x)}</button>`
       : `<button type="button" class="pick pic" data-i="${i}" aria-label="picture ${i + 1}">${OBJ.svg(x)}</button>`).join('');
     const sel = new Set(), done = $('pick-done');
-    const upd = () => { $('pick-count').textContent = `${sel.size} of 3 chosen`; done.disabled = sel.size !== 3; };
+    const upd = () => { $('pick-count').textContent = `${sel.size} chosen`; done.disabled = false; };
     upd();
     grid.onclick = e => {
       const b = e.target.closest('.pick'); if (!b) return;
       const i = +b.dataset.i;
-      if (sel.has(i)) sel.delete(i);
-      else if (sel.size >= 3) { toast('You have chosen 3 – tap one of them to change it'); return; }
-      else sel.add(i);
+      if (sel.has(i)) sel.delete(i); else sel.add(i);
       b.classList.toggle('on', sel.has(i)); upd();
     };
     show('screen-pick');
     const t0 = performance.now();
     return new Promise(r => {
       done.onclick = () => {
+        if (!sel.size && !confirm(`You have not chosen any ${noun}. Go on anyway?`)) return;
         done.onclick = null; grid.onclick = null;
         const chosen = [...sel].map(i => opts[i]);
-        const sc = C.scoreRecognition(chosen, set.targets);
+        const sc = C.scoreRecognition(chosen, set.targets, phase === 'delayed' ? set.foilsImm : null);
         r(Object.assign(sc, { choices: opts, rtMs: Math.round(performance.now() - t0) }));
       };
     });
@@ -216,12 +215,13 @@
       S[kind].attempts = attempt;
       const sc = await pick(kind, 'immediate');
       S[kind].checks.push(sc);
-      if (sc.hits === 3) {
+      if (sc.hits === 3 && !sc.falseAlarms) {
         await note('Well done', `<p>You found all 3 ${noun}.</p><p><b>Keep them in mind</b> – you will be asked about them again later.</p>`);
         return;
       }
-      if (attempt === 1) await note(`You found ${sc.hits} of 3`, `<p>That's fine. Let's look at the ${noun} <b>once more</b> so you can learn them.</p>`, 'Show them again');
-      else await note(`You found ${sc.hits} of 3`, `<p>Thank you. We will carry on now. Try to keep the ${noun} in mind – you will be asked about them later.</p>`);
+      const head = `You found ${sc.hits} of 3`, extra = sc.falseAlarms ? `<p>You also chose ${sc.falseAlarms} that ${sc.falseAlarms > 1 ? 'were' : 'was'} not shown.</p>` : '';
+      if (attempt === 1) await note(head, extra + `<p>That's fine. Let's look at the ${noun} <b>once more</b> so you can learn them.</p>`, 'Show them again');
+      else await note(head, extra + `<p>Thank you. We will carry on now. Try to keep the ${noun} in mind – you will be asked about them later.</p>`);
     }
   }
   async function delayedRecall(kind) {
@@ -242,8 +242,8 @@
   let corsi = null;
   function corsiBoard() {
     const b = $('corsi-board');
-    if (!b.children.length) b.innerHTML = [...Array(16).keys()].map(i => `<button type="button" class="cell" data-i="${i}" aria-label="square ${i + 1}"></button>`).join('');
-    const size = Math.max(220, Math.min(innerWidth - 24, innerHeight - 200, 520));
+    if (!b.children.length) b.innerHTML = [...Array(9).keys()].map(i => `<button type="button" class="cell" data-i="${i}" aria-label="square ${i + 1}"></button>`).join('');
+    const size = Math.max(220, Math.min(innerWidth - 24, innerHeight - 200, 460));
     b.style.width = b.style.height = size + 'px';
     return b;
   }
@@ -412,16 +412,20 @@
   const fmtDur = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`; };
   function detailRows() {
     const w = S.words, o = S.objects, c = S.corsi, g = S.gng;
-    const chk = k => S[k].checks.map(x => `${x.hits}/3`).join(' → ');
+    const chk = k => S[k].checks.map(x => `${x.hits}/3` + (x.falseAlarms ? ` (+${x.falseAlarms} not shown)` : '')).join(' → ');
+    const cf = n => `${n} confabulation${n === 1 ? '' : 's'}`;
+    const cfItems = d => { const it = d.confabulations || []; return it.length ? `${it.length}: ${it.join(', ')}` : 'none'; };
     return [
       ['sec', 'Memory'],
       ['Words – language', S.person.langName],
       ['Words – learning check (immediate)', chk('words') + (w.attempts > 1 ? ' (shown twice)' : '')],
       ['Words – remembered without help (self-rated)', `${w.selfRecall}/3`],
-      ['Words – recognised after the delay', `${w.delayed.hits}/3` + (w.delayed.falseAlarms ? ` · ${w.delayed.falseAlarms} wrong` : '')],
+      ['Words – recognised after the delay', `${w.delayed.hits}/3 · ${cf(w.delayed.falseAlarms)}`],
+      ['Words – confabulations (chosen but never learned)', cfItems(w.delayed)],
       ['Pictures – learning check (immediate)', chk('objects') + (o.attempts > 1 ? ' (shown twice)' : '')],
       ['Pictures – remembered without help (self-rated)', `${o.selfRecall}/3`],
-      ['Pictures – recognised after the delay', `${o.delayed.hits}/3` + (o.delayed.falseAlarms ? ` · ${o.delayed.falseAlarms} wrong` : '')],
+      ['Pictures – recognised after the delay', `${o.delayed.hits}/3 · ${cf(o.delayed.falseAlarms)}`],
+      ['Pictures – confabulations (chosen but never learned)', cfItems(o.delayed)],
       ['Delay between learning and recall', `${w.delayMin} min`],
       ['sec', 'Grid game'],
       ['Longest sequence repeated (span)', c.span],
@@ -474,7 +478,7 @@
     show('screen-start');
   };
 
-  /* ---------------- report (PNG) and data (CSV) ---------------- */
+  /* ---------------- report (PDF) and data (CSV) ---------------- */
   function baseName() {
     const p = S.person, d = new Date(S.start), z = n => String(n).padStart(2, '0');
     const safe = s => String(s).replace(/[^A-Za-z0-9-]+/g, '_').replace(/^_|_$/g, '');
@@ -482,13 +486,15 @@
     return `Cophe_CogScreen_${who}_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`;
   }
   const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
-  async function buildReportPng() {
+  const RS = 2;                                   // report drawn at 2x (about 300 dpi on A4)
+  async function buildReportCanvas() {
     const logo = await loadImg('img/cophe-logo.jpg');
-    const W = 1240, pad = 56, c = document.createElement('canvas');
-    c.width = W; c.height = 2600;
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
+    const W = 1240, pad = 56, H0 = 3400, c = document.createElement('canvas');
+    c.width = W * RS; c.height = H0 * RS;
+    const g = c.getContext('2d'); g.scale(RS, RS);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H0);
     let y = 0;
+    const breaks = [];                             // y positions where a PDF page may end
     const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Nirmala UI", sans-serif';
     const text = (t, x, size, opt) => {
       opt = opt || {};
@@ -502,7 +508,7 @@
       if (line) { g.fillText(line, x, yy); yy += size * 1.32; }
       return yy;
     };
-    const section = title => { y += 16; g.fillStyle = '#0f7c8c'; g.fillRect(pad, y, W - 2 * pad, 3); y += 12; y = text(title, pad, 24, { bold: true, color: '#0f7c8c' }) + 6; };
+    const section = title => { breaks.push(y); y += 16; g.fillStyle = '#0f7c8c'; g.fillRect(pad, y, W - 2 * pad, 3); y += 12; y = text(title, pad, 24, { bold: true, color: '#0f7c8c' }) + 6; };
     // header: lab logo in a white tile on the teal band
     const HB = 140, LB = 116, tx = logo ? pad + LB + 22 : pad;
     g.fillStyle = '#0f7c8c'; g.fillRect(0, 0, W, HB);
@@ -525,6 +531,7 @@
     y = text(OVERALL[I.overall][1], pad, 16, { color: '#33434b' }) + 6;
     const dotCol = { ok: '#2e9e57', borderline: '#e0a100', low: '#d23b2e', incomplete: '#9aa7ad' };
     I.items.forEach(it => {
+      breaks.push(y);
       g.fillStyle = dotCol[it.level]; g.beginPath(); g.arc(pad + 9, y + 12, 8, 0, 2 * Math.PI); g.fill();
       text(it.score, W - pad, 19, { bold: true, color: '#0f7c8c', align: 'right', y, maxW: 200 });
       let yy = text(DOMAIN[it.domain] + ' – ' + LEVEL[it.level], pad + 28, 19, { semi: true, maxW: W - 2 * pad - 260 });
@@ -533,6 +540,7 @@
     });
     section('Details');
     detailRows().forEach(r => {
+      breaks.push(y);
       if (r[0] === 'sec') { y += 6; y = text(r[1], pad, 17, { bold: true, color: '#0f7c8c' }); return; }
       text(String(r[1]), W - pad, 16, { semi: true, align: 'right', y, maxW: 420 });
       y = text(r[0], pad, 16, { maxW: W - 2 * pad - 440 });
@@ -551,13 +559,59 @@
     y += sz + 18;
     const footY = y + 10;
     return Promise.all(drawn).then(() => {
-      y = footY;
+      y = footY; breaks.push(y);
       g.fillStyle = '#dde4e7'; g.fillRect(pad, y, W - 2 * pad, 1); y += 10;
       y = text('Screening / research tool, self-administered without supervision. Not a diagnosis. Cut-offs are approximate and not normed for this app; results depend on effort, device, language and schooling. Discuss concerns with a doctor.', pad, 14, { color: '#5f6d74' }) + 24;
-      const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y);
+      const out = document.createElement('canvas'); out.width = W * RS; out.height = Math.ceil(y * RS);
       out.getContext('2d').drawImage(c, 0, 0);
-      return out.toDataURL('image/png').split(',')[1];
+      return { canvas: out, breaks: breaks.map(b => Math.round(b * RS)) };
     });
+  }
+  const dataUrlBytes = u => Uint8Array.from(atob(u.split(',')[1]), ch => ch.charCodeAt(0));
+  /** A4 PDF: the report is cut into pages at row boundaries; each page is one JPEG image. */
+  async function buildReportPdf() {
+    const { canvas: src, breaks } = await buildReportCanvas();
+    const PW = 595.28, PH = 841.89, w = src.width, pageH = Math.round(w * PH / PW), top = 60 * RS, foot = 56 * RS;
+    const cuts = []; let y0 = 0;
+    while (y0 < src.height - 1) {
+      const avail = pageH - (cuts.length ? top : 0) - foot;
+      let y1 = Math.min(src.height, y0 + avail);
+      if (y1 < src.height) { const b = breaks.filter(v => v > y0 + avail * 0.5 && v <= y1); if (b.length) y1 = Math.max(...b); }
+      cuts.push([y0, y1]); y0 = y1;
+    }
+    const pages = cuts.map(([a, b], i) => {
+      const pc = document.createElement('canvas'); pc.width = w; pc.height = pageH;
+      const g = pc.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, pageH);
+      g.drawImage(src, 0, a, w, b - a, 0, i ? top : 0, w, b - a);
+      g.font = `${12 * RS}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; g.fillStyle = '#8a979d'; g.textBaseline = 'bottom';
+      g.textAlign = 'left'; g.fillText('Cophe Cognitive Screen', 56 * RS, pageH - 24 * RS);
+      g.textAlign = 'right'; g.fillText(`Page ${i + 1} of ${cuts.length}`, w - 56 * RS, pageH - 24 * RS);
+      return { jpeg: dataUrlBytes(pc.toDataURL('image/jpeg', 0.9)), w, h: pageH };
+    });
+    return makePdf(pages, PW, PH);
+  }
+  function makePdf(pages, PW, PH) {
+    const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+    const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (id, fn) => { offs[id] = len; push(`${id} 0 obj\n`); fn(); push('\nendobj\n'); };
+    const d = new Date(S.start), z = n => String(n).padStart(2, '0');
+    const stamp = `D:${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+    push('%PDF-1.4\n'); push(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+    const total = 4 + 3 * pages.length;
+    obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2, () => push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 3 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`));
+    obj(3, () => push(`<< /Title (Cophe Cognitive Screen report) /Producer (Cophe Cognitive Screen) /CreationDate (${stamp}) >>`));
+    pages.forEach((p, i) => {
+      const pid = 4 + 3 * i, cs = `q ${PW} 0 0 ${PH} 0 0 cm /Im${i} Do Q`;
+      obj(pid, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im${i} ${pid + 2} 0 R >> >> /Contents ${pid + 1} 0 R >>`));
+      obj(pid + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+      obj(pid + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`); push(p.jpeg); push('\nendstream'); });
+    });
+    const xref = len;
+    push(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+    push(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    const out = new Uint8Array(len); let k = 0; for (const b of parts) { out.set(b, k); k += b.length; }
+    return out;
   }
   function buildCsv() {
     const L = [], q = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -571,10 +625,10 @@
     row(['overall', I.overall, '', OVERALL[I.overall][0]]);
     I.items.forEach(it => row([it.domain, it.level, it.score, it.text]));
     L.push(''); row(['[Memory]']);
-    row(['kind', 'targets', 'learning_attempts', 'immediate_hits', 'self_rated_free_recall', 'delayed_hits', 'delayed_false_alarms', 'delayed_missed', 'delayed_chosen', 'delayed_choices', 'delay_min', 'delayed_choice_time_ms']);
+    row(['kind', 'targets', 'learning_attempts', 'immediate_hits', 'self_rated_free_recall', 'delayed_hits', 'delayed_confabulations', 'delayed_confabulated_items', 'delayed_confab_from_check', 'delayed_n_chosen', 'immediate_confabulations', 'delayed_missed', 'delayed_chosen', 'delayed_choices', 'delay_min', 'delayed_choice_time_ms']);
     ['words', 'objects'].forEach(k => { const m = S[k];
       row([k, m.set.targets.join(' | '), m.attempts, m.checks.map(x => x.hits).join(' > '), m.selfRecall, m.delayed.hits, m.delayed.falseAlarms,
-        m.delayed.missed.join(' | '), m.delayed.selected.join(' | '), m.delayed.choices.join(' | '), m.delayMin, m.delayed.rtMs]); });
+        (m.delayed.confabulations || []).join(' | '), m.delayed.confabSeen, m.delayed.nChosen, m.checks.map(x => x.falseAlarms).join(' > '), m.delayed.missed.join(' | '), m.delayed.selected.join(' | '), m.delayed.choices.join(' | '), m.delayMin, m.delayed.rtMs]); });
     const c = S.corsi;
     L.push(''); row(['[Grid game]']); row(['span', c.span, 'correct', c.totalCorrect, 'trials', c.nTrials, 'product', c.product, 'stopped', c.stopped ? 1 : 0]);
     row(['trial', 'length', 'sequence', 'taps', 'correct', 'positions_correct', 'response_time_ms']);
@@ -588,7 +642,7 @@
     return '﻿' + L.join('\r\n') + '\r\n';
   }
   async function saveAndShare(name, data, mime, isText, msgId) {
-    const blob = isText ? new Blob([data], { type: mime }) : new Blob([Uint8Array.from(atob(data), ch => ch.charCodeAt(0))], { type: mime });
+    const blob = new Blob([isText || data instanceof Uint8Array ? data : Uint8Array.from(atob(data), ch => ch.charCodeAt(0))], { type: mime });
     const file = typeof File === 'function' ? new File([blob], name, { type: mime }) : null;
     if (file && isMobile && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: name }); $(msgId).textContent = `Shared ${name}`; return; }
@@ -599,11 +653,11 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     $(msgId).textContent = `Downloaded ${name}`;
   }
-  const savePng = msgId => async () => {
-    try { await saveAndShare(baseName() + '.png', await buildReportPng(), 'image/png', false, msgId); } catch (e) { toast('Could not save report: ' + e.message, 4000); }
+  const savePdf = msgId => async () => {
+    try { await saveAndShare(baseName() + '.pdf', await buildReportPdf(), 'application/pdf', false, msgId); } catch (e) { toast('Could not save report: ' + e.message, 4000); }
   };
-  $('btn-share').onclick = savePng('save-msg');
-  $('btn-share2').onclick = savePng('save-msg2');
+  $('btn-share').onclick = savePdf('save-msg');
+  $('btn-share2').onclick = savePdf('save-msg2');
   $('btn-csv').onclick = async () => {
     try { await saveAndShare(baseName() + '.csv', buildCsv(), 'text/csv', true, 'save-msg'); } catch (e) { toast('Could not export data: ' + e.message, 4000); }
   };
@@ -630,5 +684,5 @@
     const last = JSON.parse(sessionStorage.getItem('cogScreen.last.v1') || 'null');
     if (last && last.end) { S = last; showResults(); }
   } catch (e) { /* ignore */ }
-  if (DEBUG) window.__cs = { get S() { return S; }, get corsi() { return corsi; }, get gng() { return gng; }, buildCsv, buildReportPng, showResults };
+  if (DEBUG) window.__cs = { get S() { return S; }, get corsi() { return corsi; }, get gng() { return gng; }, buildCsv, buildReportCanvas, buildReportPdf, showResults };
 })();

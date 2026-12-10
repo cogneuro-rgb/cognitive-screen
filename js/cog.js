@@ -2,7 +2,7 @@
  * cog.js — test logic for the Cognitive Screen self-screener (no DOM; also runs under Node for tests).
  *   Memory:  3 words + 3 pictures, learned, checked (immediate recognition), recalled after the other tasks
  *            (delayed recognition among new and previously seen distractors).
- *   Grid:    Corsi-type spatial sequence span on a 4 × 4 grid.
+ *   Grid:    Corsi-type spatial sequence span on a 3 × 3 grid.
  *   Go/No-Go: 20 trials (14 go, 6 no-go).
  */
 (function (root, factory) {
@@ -83,23 +83,29 @@
       : set.targets.concat(set.foilsImm.slice(0, 3), set.foilsNew);
     return shuffle(pool, rand);
   }
-  /** Score a selection of exactly-3 items: hits, false alarms, and which targets were missed. */
-  function scoreRecognition(selected, targets) {
+  /**
+   * Score a free selection (any number of items may be chosen): hits, which targets were missed, and
+   * confabulations = items chosen that were never learned (falseAlarms = their number).
+   * seenFoils (optional): distractors shown at the immediate check, to tell those intrusions apart from new items.
+   */
+  function scoreRecognition(selected, targets, seenFoils) {
     const sel = Array.from(new Set(selected));
-    const hits = sel.filter(x => targets.includes(x));
-    return { hits: hits.length, falseAlarms: sel.length - hits.length, missed: targets.filter(t => !sel.includes(t)), selected: sel };
+    const hits = sel.filter(x => targets.includes(x)), confab = sel.filter(x => !targets.includes(x));
+    return { hits: hits.length, falseAlarms: confab.length, confabulations: confab, nChosen: sel.length,
+      confabSeen: seenFoils ? confab.filter(x => seenFoils.includes(x)).length : null,
+      missed: targets.filter(t => !sel.includes(t)), selected: sel };
   }
 
   /* ---------------- Corsi-type grid span ----------------
-   * 4 × 4 grid. Sequences of distinct cells, starting at length 2, one trial per length.
+   * 3 × 3 grid. Sequences of distinct cells, starting at length 2, one trial per length.
    * Correct → next length up. Wrong → another trial at the same length. Stop after 2 errors in a row, or after length 9.
    * Span = longest length with a correct trial; total = number of correct trials; product = span × total (Kessels 2000). */
   class CorsiTest {
     constructor(opts) {
       opts = opts || {};
       this.rand = opts.rand || Math.random;
-      this.cells = opts.cells || 16;
-      this.cols = opts.cols || 4;
+      this.cells = opts.cells || 9;
+      this.cols = opts.cols || 3;
       this.len = opts.start || 2;
       this.max = opts.max || 9;
       this.consecErrors = 0;
@@ -200,13 +206,16 @@
       const total = (m.words ? m.words.delayed.hits : 0) + (m.objects ? m.objects.delayed.hits : 0);
       const fa = (m.words ? m.words.delayed.falseAlarms : 0) + (m.objects ? m.objects.delayed.falseAlarms : 0);
       const learnTries = Math.max(m.words ? m.words.attempts : 1, m.objects ? m.objects.attempts : 1);
-      const level = total >= 5 ? 'ok' : 'low';                  // one lapse (5/6) is acceptable
+      // one lapse (5/6) is acceptable; one confabulation (an item chosen that was never learned) is too
+      const level = total < 5 || fa >= 3 ? 'low' : fa === 2 ? 'borderline' : 'ok';
+      const cf = n => `${n} confabulation${n === 1 ? '' : 's'}`;
       out.push({ domain: 'memory', level, score: `${total}/6`,
-        text: total === 6 ? 'All 6 items were recognised after the delay.'
-          : level === 'ok' ? '5 of 6 items were recognised after the delay – one lapse is within the usual range.'
-          : `${total} of 6 items were recognised after the delay – fewer than expected.`,
+        text: total < 5 ? `${total} of 6 items were recognised after the delay – fewer than expected.`
+          : fa >= 2 ? `${total} of 6 items were recognised, but ${fa} items that were never shown were also chosen (confabulations).`
+          : (total === 6 ? 'All 6 items were recognised after the delay.' : '5 of 6 items were recognised after the delay – one lapse is within the usual range.')
+            + (fa ? ' One item that was never shown was also chosen – within the usual range.' : ''),
         detail: `Words ${m.words ? m.words.delayed.hits : '–'}/3, pictures ${m.objects ? m.objects.delayed.hits : '–'}/3` +
-          (learnTries > 1 ? '; needed a second look to learn them' : '') + (fa ? `; ${fa} wrong choice${fa > 1 ? 's' : ''}` : '') });
+          (learnTries > 1 ? '; needed a second look to learn them' : '') + `; ${cf(fa)}` });
     }
     if (R.corsi) {
       const s = R.corsi.span, okMin = older ? 4 : 5, lowMax = older ? 2 : 3;
