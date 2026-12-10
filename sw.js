@@ -1,7 +1,7 @@
 /* Offline support for the installed web app.
  * Network first (so updates arrive as soon as the phone is online), cached copy when offline.
  * Bump VERSION when files are added or removed. */
-const VERSION = 'cogscreen-v3';
+const VERSION = 'cogscreen-v4';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/cog.js', 'js/objects.js', 'js/app.js', 'img/cophe-logo.jpg',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon-32.png'

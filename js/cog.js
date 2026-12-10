@@ -206,14 +206,14 @@
       const total = (m.words ? m.words.delayed.hits : 0) + (m.objects ? m.objects.delayed.hits : 0);
       const fa = (m.words ? m.words.delayed.falseAlarms : 0) + (m.objects ? m.objects.delayed.falseAlarms : 0);
       const learnTries = Math.max(m.words ? m.words.attempts : 1, m.objects ? m.objects.attempts : 1);
-      // one lapse (5/6) is acceptable; one confabulation (an item chosen that was never learned) is too
-      const level = total < 5 || fa >= 3 ? 'low' : fa === 2 ? 'borderline' : 'ok';
+      // one lapse (5/6) is acceptable; confabulations (items chosen that were never learned): 1 = borderline, 2 or more = low
+      const level = total < 5 || fa >= 2 ? 'low' : fa === 1 ? 'borderline' : 'ok';
       const cf = n => `${n} confabulation${n === 1 ? '' : 's'}`;
       out.push({ domain: 'memory', level, score: `${total}/6`,
         text: total < 5 ? `${total} of 6 items were recognised after the delay – fewer than expected.`
           : fa >= 2 ? `${total} of 6 items were recognised, but ${fa} items that were never shown were also chosen (confabulations).`
-          : (total === 6 ? 'All 6 items were recognised after the delay.' : '5 of 6 items were recognised after the delay – one lapse is within the usual range.')
-            + (fa ? ' One item that was never shown was also chosen – within the usual range.' : ''),
+          : fa === 1 ? `${total} of 6 items were recognised, but one item that was never shown was also chosen (a confabulation).`
+          : total === 6 ? 'All 6 items were recognised after the delay.' : '5 of 6 items were recognised after the delay – one lapse is within the usual range.',
         detail: `Words ${m.words ? m.words.delayed.hits : '–'}/3, pictures ${m.objects ? m.objects.delayed.hits : '–'}/3` +
           (learnTries > 1 ? '; needed a second look to learn them' : '') + `; ${cf(fa)}` });
     }

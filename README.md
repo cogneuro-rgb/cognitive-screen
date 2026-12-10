@@ -11,7 +11,7 @@ All data stay on the device; nothing is uploaded. Results can be saved as a PDF 
 | 2 | **3 pictures** – the same, with original line drawings (no labels, so language-free) | learning / registration |
 | 3 | **Grid game** – Corsi-type sequences on a 3 × 3 grid: start at 2 squares, one trial per length, +1 square after each correct answer, a retry at the same length after an error, stop after 2 errors in a row | spatial span, correct sequences, span × correct |
 | 4 | **Tapping game** – Go/No-Go, 6 practice + 20 trials (14 green circles = tap, 6 red squares = don't tap) | hits, commission errors, mean RT and SD, d′ |
-| 5 | **Delayed recall** – self-rated free recall, then choose the learned words and pictures from 12 (including earlier distractors) – any number may be chosen | delayed recognition, confabulations (items chosen that were never learned), delay in minutes |
+| 5 | **Delayed recall** – self-rated free recall, then choose the learned words and pictures from 12 (including earlier distractors) – any number may be chosen | delayed recognition, confabulations (items chosen that were never learned; 1 = lower end of usual, 2 or more = lower than expected), delay in minutes |
 | 6 | **Results and debrief** | usual range / lower end / lower than expected per area, explanation of each task |
 
 **Languages for the words:** English, Hindi, Tamil, Malayalam, Telugu, Kannada, Bengali, Marathi, Gujarati, Punjabi, Urdu,
